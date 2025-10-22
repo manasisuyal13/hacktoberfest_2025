@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<!-- 
+  ==========================================================
+  🌤️ PROJECT: Weather & Air Quality Dashboard
+  AUTHOR: Manasi Suyal
+  PURPOSE: Hacktoberfest Contribution
+  ==========================================================
+  📘 ABOUT THIS CODE:
+  This project is a responsive Weather and Air Quality Dashboard built using 
+  HTML, CSS, and JavaScript. It allows users to enter any city name and 
+  instantly get:
+
+  ✅ Real-time temperature (in °C or °F)
+  ✅ Weather condition with icon and description
+  ✅ Humidity percentage
+  ✅ Air Quality Index (AQI) with meaningful emoji-based rating
+  ✅ Dynamic background color based on weather condition (e.g., sunny, rainy, cloudy)
+  ✅ Dark/Light theme toggle
+  ✅ Loading spinner while fetching data
+  ✅ Fully responsive design (mobile, tablet, desktop)
+
+  🌍 APIs USED:
+  - OpenWeatherMap Current Weather API
+  - OpenWeatherMap Air Pollution API
+
+  💡 HOW IT WORKS:
+  1. User enters a city name.
+  2. On clicking the "Check" button, the app fetches data from OpenWeatherMap APIs.
+  3. The weather data (temperature, humidity, description, etc.) and air quality data 
+     are displayed in a user-friendly format.
+  4. The interface adapts dynamically based on the current weather and theme preference.
+
+  🧩 TECHNOLOGIES:
+  - HTML5 for structure
+  - CSS3 for design, animations, and responsiveness
+  - Vanilla JavaScript for interactivity and API integration
+
+  🔑 NOTE:
+  Replace the placeholder `YOUR_OPENWEATHERMAP_API_KEY` in the code below 
+  with your own free OpenWeather API key (available from https://openweathermap.org/api)
+
+  ✨ Perfect for Hacktoberfest as a beginner-friendly, functional, and visually 
+  appealing web project that solves a real-life problem.
+  ==========================================================
+-->
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather & AQI Dashboard</title>
+  
+  <style>
+    /* 🌈 BASIC STYLES & VARIABLES */
+    :root {
+      --bg-light: linear-gradient(135deg, #83a4d4, #b6fbff);
+      --bg-dark: linear-gradient(135deg, #141E30, #243B55);
+      --card-bg: #ffffff;
+      --text-color: #333;
+      --btn-color: #0078ff;
+      --btn-hover: #005fcc;
+    }
+
+    [data-theme="dark"] {
+      --card-bg: #1E293B;
+      --text-color: #f1f1f1;
+      --btn-color: #38BDF8;
+      --btn-hover: #0EA5E9;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+      background: var(--bg-light);
+      color: var(--text-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+      transition: background 0.5s ease, color 0.3s ease;
+    }
+
+    body[data-theme="dark"] {
+      background: var(--bg-dark);
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 15px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 15px;
+      padding: 20px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+      transition: background 0.3s ease;
+    }
+
+    input {
+      width: 80%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      outline: none;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 8px;
+      background: var(--btn-color);
+      color: white;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: var(--btn-hover);
+    }
+
+    .toggle-group {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .info {
+      margin-top: 20px;
+      line-height: 1.8;
+    }
+
+    .error {
+      color: red;
+      margin-top: 10px;
+      font-weight: 600;
+    }
+
+    .loader {
+      display: none;
+      margin-top: 10px;
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid var(--btn-color);
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      margin-inline: auto;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 480px) {
+      .card { padding: 15px; }
+      input { width: 100%; }
+    }
+  </style>
+</head>
+
+<body>
+  <h1>🌤️ Weather & Air Quality Dashboard</h1>
+  
+  <div class="card">
+    <!-- 🔍 Input Field -->
+    <input type="text" id="city" placeholder="Enter city name" />
+    <button onclick="getWeather()">Check</button>
+    
+    <!-- 🌓 Theme + Unit Toggles -->
+    <div class="toggle-group">
+      <button onclick="toggleTheme()">Toggle Theme</button>
+      <button onclick="toggleUnits()">°C / °F</button>
+    </div>
+
+    <!-- ⏳ Loader -->
+    <div class="loader" id="loader"></div>
+
+    <!-- ⚠️ Error Display -->
+    <div class="error" id="error"></div>
+
+    <!-- 🌦️ Weather Info -->
+    <div class="info" id="info"></div>
+  </div>
+
+  <script>
+    // 🔑 Replace with your OpenWeather API Key
+    const weatherKey = "YOUR_OPENWEATHERMAP_API_KEY";
+
+    let useCelsius = true; // Default temperature unit
+    const body = document.body;
+
+    /* 🌗 Toggle between Light and Dark mode */
+    function toggleTheme() {
+      const currentTheme = body.getAttribute("data-theme");
+      body.setAttribute("data-theme", currentTheme === "dark" ? "light" : "dark");
+    }
+
+    /* 🌡️ Toggle between Celsius and Fahrenheit */
+    function toggleUnits() {
+      useCelsius = !useCelsius;
+      const tempElement = document.getElementById("tempValue");
+      if (tempElement) {
+        let temp = parseFloat(tempElement.dataset.celsius);
+        tempElement.textContent = useCelsius
+          ? `${temp.toFixed(1)} °C`
+          : `${(temp * 9/5 + 32).toFixed(1)} °F`;
+      }
+    }
+
+    /* 🌦️ Fetch Weather and Air Quality Data */
+    async function getWeather() {
+      const city = document.getElementById("city").value.trim();
+      const infoDiv = document.getElementById("info");
+      const errorDiv = document.getElementById("error");
+      const loader = document.getElementById("loader");
+
+      infoDiv.innerHTML = "";
+      errorDiv.textContent = "";
+
+      if (!city) {
+        errorDiv.textContent = "Please enter a city name.";
+        return;
+      }
+
+      loader.style.display = "block";
+
+      try {
+        // 🌡️ Fetch weather data
+        const weatherRes = await fetch(
+          `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${weatherKey}&units=metric`
+        );
+        if (!weatherRes.ok) throw new Error("City not found");
+        const weatherData = await weatherRes.json();
+
+        const { temp, humidity } = weatherData.main;
+        const { description, icon, main } = weatherData.weather[0];
+        const { lat, lon } = weatherData.coord;
+
+        // 🌫️ Fetch AQI data
+        const aqiRes = await fetch(
+          `https://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&appid=${weatherKey}`
+        );
+        const aqiData = await aqiRes.json();
+        const aqi = aqiData.list[0].main.aqi;
+
+        const aqiMeaning = ["Good 😊", "Fair 🙂", "Moderate 😐", "Poor 😷", "Very Poor 😵"][aqi - 1];
+
+        // 🎨 Dynamic background based on weather
+        changeBackground(main);
+
+        // 🧾 Display data
+        infoDiv.innerHTML = `
+          <img src="https://openweathermap.org/img/wn/${icon}@2x.png" alt="icon">
+          <h3>${city.charAt(0).toUpperCase() + city.slice(1)}</h3>
+          <p><strong>Temperature:</strong> <span id="tempValue" data-celsius="${temp}">${temp.toFixed(1)} °C</span></p>
+          <p><strong>Weather:</strong> ${description}</p>
+          <p><strong>Humidity:</strong> ${humidity}%</p>
+          <p><strong>Air Quality:</strong> ${aqiMeaning}</p>
+        `;
+      } catch (error) {
+        errorDiv.textContent = "❌ City not found. Try again!";
+      } finally {
+        loader.style.display = "none";
+      }
+    }
+
+    /* 🎨 Change background gradient dynamically */
+    function changeBackground(weather) {
+      if (weather.includes("Rain")) body.style.background = "linear-gradient(135deg, #5D6D7E, #85C1E9)";
+      else if (weather.includes("Cloud")) body.style.background = "linear-gradient(135deg, #BDC3C7, #2C3E50)";
+      else if (weather.includes("Clear")) body.style.background = "linear-gradient(135deg, #FFEFBA, #FFFFFF)";
+      else if (weather.includes("Snow")) body.style.background = "linear-gradient(135deg, #E0EAFC, #CFDEF3)";
+      else body.style.background = "linear-gradient(135deg, #83a4d4, #b6fbff)";
+    }
+  </script>
+</body>
+</html>
